@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="随机背单词，练习发音和拼写，记录每日学习进度。">
+    <meta name="theme-color" content="#0d1117">
+    <title>方的单词本</title>
+    <link rel="stylesheet" href="./style.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="方的单词本首页">
+          <span class="brand-mark" aria-hidden="true">方</span>
+          <span>方的单词本 <small>WORDBOOK.EXE</small></span>
+        </a>
+        <div class="topbar-actions">
+          <span class="local-badge"><span aria-hidden="true">●</span> LOCAL MODE</span>
+          <button id="importButton" class="button button-primary" type="button"><span aria-hidden="true">＋</span> 添加词书</button>
+          <input id="importFile" type="file" accept=".csv,.tsv,.txt,.json,text/plain,application/json" multiple hidden>
+        </div>
+      </header>
+
+      <section class="welcome">
+        <div>
+          <span class="eyebrow"><span aria-hidden="true">~/study</span> · DAILY SESSION</span>
+          <h1>把每个新词，<span>变成自己的。</span></h1>
+          <p>多本词书分类管理，随机练习发音和拼写；掌握的单词不会重复抽到。</p>
+        </div>
+        <div class="date-pill"><span class="live-dot"></span><span id="todayLabel"></span><span class="date-divider">/</span><code>SESSION ACTIVE</code></div>
+      </section>
+
+      <nav class="mode-switch" aria-label="学习模式">
+        <button id="studyMode" class="mode-button active" type="button"><span aria-hidden="true">▣</span> 词书学习</button>
+        <button id="wrongMode" class="mode-button" type="button"><span aria-hidden="true">⌁</span> 错词本 <span id="wrongCount" class="count-badge">0</span></button>
+      </nav>
+
+      <section class="stats-grid" aria-label="学习统计">
+        <article class="stat-card stat-card-primary">
+          <span class="stat-icon" aria-hidden="true">↗</span>
+          <span class="stat-label">今天已掌握</span>
+          <strong><span id="todayCount">0</span><small> 个</small></strong>
+          <span class="stat-note">TODAY / ALL BOOKS</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon icon-lilac" aria-hidden="true">▤</span>
+          <span class="stat-label">本书词数</span>
+          <strong><span id="totalCount">0</span><small> 个</small></strong>
+          <span class="stat-note">WORDS IN THIS BOOK</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon icon-peach" aria-hidden="true">◷</span>
+          <span class="stat-label">还需学习</span>
+          <strong><span id="remainingCount">0</span><small> 个</small></strong>
+          <span class="stat-note">DONE <span id="learnedCount">0</span> / THIS BOOK</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-icon icon-mint" aria-hidden="true">⌁</span>
+          <span class="stat-label">预计完成</span>
+          <strong class="estimate" id="estimate">—</strong>
+          <span class="stat-note" id="estimateNote">设置每日目标，开始你的计划</span>
+        </article>
+      </section>
+
+      <section class="library-toolbar">
+        <div class="library-label"><span class="terminal-dot"></span><span>ACTIVE WORDLIST</span></div>
+        <label class="sr-only" for="bookSelect">选择词书</label>
+        <select id="bookSelect" aria-label="选择词书"></select>
+        <span id="bookCount" class="book-count"></span>
+      </section>
+
+      <section class="study-layout">
+        <article id="studyCard" class="study-card">
+          <div class="study-card-top">
+            <div>
+              <span class="eyebrow">PRACTICE / <span id="activeBookName">默认词书</span></span>
+              <h2>单词练习</h2>
+            </div>
+            <span class="round-label"><span class="live-dot"></span> RANDOM</span>
+          </div>
+
+          <div id="emptyState" class="empty-state" hidden>
+            <span class="empty-emoji" aria-hidden="true">🎉</span>
+            <h3 id="emptyTitle">太棒了，这轮练习完成！</h3>
+            <p id="emptyMessage">你已经看过本轮所有未掌握的单词。</p>
+            <button id="restartButton" class="button button-primary" type="button">再练未掌握的词</button>
+          </div>
+
+          <div id="wordPractice">
+            <div class="word-meta">
+              <span id="wordProgress">准备开始</span>
+              <span id="phonetic" class="phonetic"></span>
+            </div>
+            <div class="clue-box">
+              <span class="clue-label">中文释义</span>
+              <p id="meaning"></p>
+              <span id="example" class="example"></span>
+            </div>
+            <div class="pronunciation-row">
+              <button id="speakButton" class="sound-button" type="button" aria-label="播放真人发音">▶</button>
+              <div><strong>先听真人发音，再试着拼写</strong><small id="soundHint">在线词典 · 美式真人发音</small></div>
+              <button id="showAnswerButton" class="text-button" type="button">查看答案</button>
+            </div>
+            <button id="wrongToggle" class="wrong-toggle" type="button"><span aria-hidden="true">＋</span> 加入错词本</button>
+            <form id="spellingForm" class="spelling-form">
+              <label for="spellingInput">你的拼写</label>
+              <div class="input-row">
+                <input id="spellingInput" name="spelling" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文单词…" aria-describedby="feedback" required>
+                <button class="button button-primary" type="submit">检查拼写</button>
+              </div>
+              <p id="feedback" class="feedback" aria-live="polite"></p>
+            </form>
+            <div id="answerActions" class="answer-actions" hidden>
+              <p>记住这个词了吗？</p>
+              <button id="masteredButton" class="button button-primary" type="button">记住了，下一个 <span aria-hidden="true">→</span></button>
+              <button id="skipButton" class="button button-quiet" type="button">还不熟，先跳过</button>
+            </div>
+          </div>
+        </article>
+
+        <section id="wrongPanel" class="wrong-panel" hidden>
+          <div class="wrong-panel-heading">
+            <div><span class="eyebrow">REVIEW QUEUE / <span id="wrongQueueCount">0</span></span><h2>错词本</h2></div>
+            <span class="round-label">手动整理</span>
+          </div>
+          <p class="wrong-description">把容易忘记的词收进来，随时回到所属词书继续练习。</p>
+          <div id="wrongEmpty" class="wrong-empty" hidden><span aria-hidden="true">✓</span><strong>错词本还是空的</strong><p>练习时点击“加入错词本”，在这里集中复习。</p></div>
+          <div id="wrongList" class="wrong-list"></div>
+        </section>
+
+        <aside id="goalCard" class="goal-card">
+          <div class="goal-heading">
+            <span class="goal-icon" aria-hidden="true">✿</span>
+            <div><span class="eyebrow">YOUR PACE</span><h2>设定每日目标</h2></div>
+          </div>
+          <p>目标小一点，也更容易坚持。</p>
+          <label for="dailyGoal">每天掌握多少个？</label>
+          <div class="goal-input-row">
+            <input id="dailyGoal" type="number" min="1" max="500" step="1" value="20">
+            <span>个 / 天</span>
+          </div>
+          <div class="goal-progress">
+            <div class="goal-progress-label"><span>今日进度</span><strong id="goalProgressText">0 / 20</strong></div>
+            <div class="progress-track"><span id="goalProgressBar"></span></div>
+          </div>
+          <div class="streak-note"><span aria-hidden="true">☀</span> <span id="streakText">每掌握一个词，离目标就更近一点。</span></div>
+          <details class="import-help">
+            <summary>如何添加词书？</summary>
+            <p>支持 CSV、TSV、TXT 或 JSON。文本格式每行一个单词，也可以写成“单词,释义,音标”。JSON 格式为单词对象数组，例如 <code>[{"word":"apple","meaning":"苹果"}]</code>。</p>
+            <p>点击顶部“添加词书”，可一次选择多个文件；每个文件会单独成为一本词书，书名使用原文件名。</p>
+            <p>真人发音从有道词典在线播放，需要联网；词条没有录音或网络不可用时会显示提示，不会退回机器合成语音。</p>
+          </details>
+        </aside>
+      </section>
+
+      <footer><span class="footer-prompt">方的单词本 <span aria-hidden="true">·</span> </span>学习记录保存在当前浏览器 <span aria-hidden="true">·</span> <code>git status: learning</code></footer>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="./app.mjs"></script>
+  </body>
+</html>
