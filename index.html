@@ -99,7 +99,11 @@
             </div>
             <div class="pronunciation-row">
               <button id="speakButton" class="sound-button" type="button" aria-label="播放真人发音">▶</button>
-              <div><strong>先听真人发音，再试着拼写</strong><small id="soundHint">在线词典 · 美式真人发音</small></div>
+              <div>
+                <strong>先听真人录音，再试着拼写</strong>
+                <small id="soundHint">点击查询可用的真人录音</small>
+                <a id="audioCredit" class="audio-credit" href="#" target="_blank" rel="noopener noreferrer" hidden></a>
+              </div>
               <button id="showAnswerButton" class="text-button" type="button">查看答案</button>
             </div>
             <button id="wrongToggle" class="wrong-toggle" type="button"><span aria-hidden="true">＋</span> 加入错词本</button>
@@ -149,7 +153,7 @@
             <summary>如何添加词书？</summary>
             <p>支持 CSV、TSV、TXT 或 JSON。文本格式每行一个单词，也可以写成“单词,释义,音标”。JSON 格式为单词对象数组，例如 <code>[{"word":"apple","meaning":"苹果"}]</code>。</p>
             <p>点击顶部“添加词书”，可一次选择多个文件；每个文件会单独成为一本词书，书名使用原文件名。</p>
-            <p>真人发音从有道词典在线播放，需要联网；词条没有录音或网络不可用时会显示提示，不会退回机器合成语音。</p>
+            <p>真人录音来自 Wikimedia Commons / Wiktionary，需要联网；没有可验证录音或网络不可用时会提示，不会退回机器合成语音。</p>
           </details>
         </aside>
       </section>

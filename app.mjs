@@ -8,6 +8,7 @@ import {
 } from "./logic.mjs";
 
 const STORAGE_KEY = "vocabulary-light-study-v1";
+const HUMAN_AUDIO_API = "https://api.dictionaryapi.dev/api/v2/entries/en/";
 const $ = (id) => document.getElementById(id);
 const localDate = (date = new Date()) => {
   const year = date.getFullYear();
@@ -107,6 +108,8 @@ let checked = false;
 let viewMode = "study";
 let toastTimer;
 let currentAudio = null;
+let audioRequestId = 0;
+const humanAudioCache = new Map();
 
 function currentBook() {
   return state.books.find((book) => book.id === state.activeBookId) ?? state.books[0];
@@ -237,7 +240,8 @@ function renderCard() {
   $("spellingInput").disabled = checked;
   $("spellingForm").querySelector("button[type=submit]").disabled = checked;
   $("showAnswerButton").hidden = checked;
-  $("soundHint").textContent = checked ? activeWord.word : "在线词典 · 美式真人发音";
+  $("soundHint").textContent = checked ? activeWord.word : "查询 Wikimedia 真人录音";
+  $("audioCredit").hidden = true;
   if (checked) $("spellingInput").value = activeWord.word;
   const inWrongBook = isInWrongBook(book, activeWord);
   $("wrongToggle").classList.toggle("is-added", inWrongBook);
@@ -324,36 +328,83 @@ function showToast(message) {
 }
 
 function stopPronunciation() {
+  audioRequestId += 1;
   if (!currentAudio) return;
   currentAudio.pause();
   currentAudio.currentTime = 0;
   currentAudio = null;
 }
 
-function speakWord() {
+async function findHumanRecording(word) {
+  const cacheKey = word.trim().toLocaleLowerCase();
+  if (humanAudioCache.has(cacheKey)) return humanAudioCache.get(cacheKey);
+  const response = await fetch(`${HUMAN_AUDIO_API}${encodeURIComponent(word)}`, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(10000)
+  });
+  if (response.status === 404) {
+    humanAudioCache.set(cacheKey, null);
+    return null;
+  }
+  if (!response.ok) throw new Error(`词典服务返回 ${response.status}`);
+  const entries = await response.json();
+  const recordings = entries.flatMap((entry) => entry.phonetics ?? [])
+    .filter((phonetic) =>
+      typeof phonetic.audio === "string" &&
+      phonetic.audio.startsWith("https://") &&
+      typeof phonetic.sourceUrl === "string" &&
+      phonetic.sourceUrl.includes("commons.wikimedia.org")
+    );
+  recordings.sort((left, right) => Number(/-us\.mp3(?:$|\?)/i.test(right.audio)) -
+    Number(/-us\.mp3(?:$|\?)/i.test(left.audio)));
+  const recording = recordings[0] ?? null;
+  humanAudioCache.set(cacheKey, recording);
+  return recording;
+}
+
+async function speakWord() {
   if (!activeWord) return;
   stopPronunciation();
+  const requestId = audioRequestId;
   const word = activeWord.word;
-  const audio = new Audio(`https://dict.youdao.com/dictvoice?audio=${encodeURIComponent(word)}&type=2`);
-  currentAudio = audio;
-  $("soundHint").textContent = "正在连接词典真人发音…";
-  audio.onended = () => {
-    if (currentAudio !== audio) return;
+  $("audioCredit").hidden = true;
+  $("soundHint").textContent = "正在查找真人录音…";
+  try {
+    const recording = await findHumanRecording(word);
+    if (requestId !== audioRequestId || activeWord?.word !== word) return;
+    if (!recording) {
+      $("soundHint").textContent = "没有找到可验证的真人录音";
+      showToast("这个词暂未收录可验证来源的真人录音，没有使用机器合成语音。");
+      return;
+    }
+
+    const audio = new Audio(recording.audio);
+    currentAudio = audio;
+    const accent = /-us\.mp3(?:$|\?)/i.test(recording.audio) ? "美音" : /-uk\.mp3(?:$|\?)/i.test(recording.audio) ? "英音" : "原录音";
+    $("soundHint").textContent = `Wikimedia 真人录音 · ${accent}`;
+    const credit = $("audioCredit");
+    credit.href = recording.sourceUrl;
+    credit.textContent = `查看录音来源${recording.license?.name ? ` · ${recording.license.name}` : ""}`;
+    credit.title = recording.license?.name ? `音频许可：${recording.license.name}` : "Wikimedia Commons 音频来源";
+    credit.hidden = false;
+    audio.onended = () => {
+      if (currentAudio !== audio) return;
+      currentAudio = null;
+      if (activeWord?.word === word) $("soundHint").textContent = `真人录音已播放 · ${accent}`;
+    };
+    audio.onerror = () => {
+      if (currentAudio !== audio) return;
+      currentAudio = null;
+      $("soundHint").textContent = "真人录音暂不可用";
+      showToast("录音文件暂不可用，请检查网络或稍后重试。");
+    };
+    await audio.play();
+  } catch {
+    if (requestId !== audioRequestId || activeWord?.word !== word) return;
     currentAudio = null;
-    if (activeWord?.word === word) $("soundHint").textContent = "在线词典 · 美式真人发音";
-  };
-  audio.onerror = () => {
-    if (currentAudio !== audio) return;
-    currentAudio = null;
-    $("soundHint").textContent = "真人录音暂不可用";
-    showToast("暂时无法播放真人录音，请检查网络或稍后重试。");
-  };
-  audio.play().catch(() => {
-    if (currentAudio !== audio) return;
-    currentAudio = null;
-    $("soundHint").textContent = "真人录音暂不可用";
-    showToast("无法播放真人录音，请检查网络或浏览器音频权限。");
-  });
+    $("soundHint").textContent = "真人录音服务暂不可用";
+    showToast("无法获取真人录音，请检查网络后重试。");
+  }
 }
 
 function revealAnswer(message = "参考拼写：") {
@@ -406,6 +457,7 @@ $("importFile").addEventListener("change", async (event) => {
 });
 
 $("bookSelect").addEventListener("change", (event) => {
+  stopPronunciation();
   state.activeBookId = event.target.value;
   const book = currentBook();
   activeWord = book.words.find((word) =>
